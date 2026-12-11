@@ -322,8 +322,18 @@ if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 	box eng pr --frames 900 --press "$(index pr "P1 Up")":700:20 --press "$(index pr "Key Space")":720:5 --dump-domain "Chip RAM" "$work/eng.ram"
 	check "engine:amiga" "a project of the program with presses plays in Chimera's headless runner to the sandbox runner's Chip RAM ($(wc -c < "$work/eng.ram" 2> /dev/null) bytes, the program's count $(count "$work/engine.ram")), another than the idle run's" \
 		sh -c "cmp -s '$work/engine.ram' '$work/eng.ram' && ! cmp -s '$work/engine.ram' '$work/pr-idle.ram'"
+	# a Turbo seek runs frames without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same frames
+	# drawn (the picture handed out and the drawing switch are in no state)
+	"$runner" --project "$work/proj/prog.chimeraProject" "$package" --files "$work/proj" \
+		--check-turbo-states 300,600,900 > "$work/turbo.log" 2>&1
+	turbo_rc=$?
+	check "engine:turbo-states" "states stored at frames 300, 600 and 900 of the program's project are the same bytes drawn or not: $(sed -n 's/^turbo-states frame \([0-9]*\): \(the same\|differs\).*/\1 \2/p' "$work/turbo.log" | paste -sd, -)$(sed -n 's/^turbo-states   [^ ]*/;/p' "$work/turbo.log" | sort -u | paste -sd' ' -)" \
+		sh -c "[ $turbo_rc = 0 ] && [ \$(grep -c ': the same' '$work/turbo.log') = 3 ]"
 else
-	report "engine:amiga" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/puae.chimeraCore"
+	for t in engine:amiga engine:turbo-states; do
+		report "$t" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/puae.chimeraCore"
+	done
 fi
 
 # ------------------------------------------------- games

@@ -485,3 +485,27 @@ unchecked here.
 
 Test script: 43 passed with the owner's files and a Chimera checkout; 24
 passed and 19 skipped with neither.
+
+## 2026-12-11: the drawing switch is in no savestate (Chimera's turbo states check)
+
+With Turbo seek on, Chimera runs the frames of a seek without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way. The picture handed
+out was already in no state, but the drawing switch (`g_render`) was, and
+the picture's size (`g_width`, `g_height`) was written only on frames
+drawn. So a state stored on such a frame held the switch turned off and the
+size of the last picture drawn before the seek, and was not the same bytes
+as one stored on the same frame played normally; TAStudio's state history
+check reported it as bad. The switch is now `ECL_INVISIBLE`, and the size is
+worked out on every frame, drawn or not; it stays in the state. PUAE draws
+every frame whatever the switch says (the switch only stops the copy to the
+picture handed out), so nothing the game can read changed, and the states
+are the same size.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10): `engine:turbo-states` plays the test
+program's project, whose background colour changes every frame, and
+compares the states at frames 300, 600 and 900 stored drawn and not drawn
+(`chimera-run --check-turbo-states`, about 24 s). Before the change it named
+`g_render` and `g_height`; with only `g_render` put back, broken on purpose,
+it failed and named `g_render`. With Kickstart 1.3 and Ninja Mission (not in
+CI) it passed at frames 300, 800 and 1499 of an idle movie (59 s).
